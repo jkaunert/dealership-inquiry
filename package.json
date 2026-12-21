@@ -8,6 +8,7 @@
   },
   "scripts": {
     "start": "node inquiry.mjs",
+    "diagnose": "node diagnose.mjs",
     "test": "node --test"
   },
   "dependencies": {
