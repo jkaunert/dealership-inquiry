@@ -1,0 +1,45 @@
+# Dealership inquiry CLI
+
+Given one dealership homepage URL, this Playwright CLI discovers the new-vehicle inventory and a vehicle detail page, opens the vehicle inquiry form, submits one test lead, and reports the outcome. It uses the site's rendered links and form controls. It makes zero LLM calls.
+
+## Run it
+
+Requires Node.js 20 or newer.
+
+```sh
+npm ci
+npx playwright install chromium
+export TEST_LEAD_EMAIL='email from the assessment'
+export TEST_LEAD_PHONE='phone from the assessment'
+node inquiry.mjs 'https://dealer-homepage.example/'
+```
+
+Replace the two placeholders with the test contact details supplied with the assessment. Set them once. Each run then needs only a homepage URL. It uses Test Lead for the name and looks up the dealership's ZIP when the form has a ZIP field. Use live mode on sites designated for test leads. To exercise discovery without filling or submitting a form, pass `--inspect`. That mode needs no contact details.
+
+The CLI prints JSON with the stage reached and the URLs discovered. Exit code `0` means `confirmed` or `inspection-only`, depending on the mode. Code `3` means `blocked`, `4` means `unconfirmed`, and `2` indicates invalid input or a setup failure. A confirmation is an explicit receipt that appears after the submit click. The CLI makes one submit attempt and reports site verification challenges as blocked.
+
+## Test results
+
+| Public dealership homepage | Browser inspection outcome |
+| --- | --- |
+| `https://www.longotoyota.com/` | Blocked at the homepage by a browser certificate trust error. |
+| `https://www.toyotaofnaperville.com/` | Blocked at the homepage by a browser certificate trust error. |
+| `https://www.planetsubaru.com/` | Blocked at the homepage by a browser certificate trust error. |
+
+These were inspection attempts. There were **zero confirmed live dealership submissions** during development.
+
+`npm test` starts a local dealership fixture and executes the CLI against it. The fixture verifies receipt of the actual form POST and all expected fields, plus the inspection, confirmed, unconfirmed, and blocked outcomes.
+
+## Blocker and verification
+
+The inquiry in the fixture opens in an iframe. The first test found that after submission, a denial rendered inside that iframe was reported as unconfirmed because the block check inspected the top-level page. I extended the check to the selected form's frame and reran the test. It now distinguishes a confirmed receipt, a frame-level denial, and a response without a receipt. The fixture recorded one POST per submit run and zero during inspection.
+
+The public inspections reached a separate environment blocker. Both installed Chromium distributions returned `ERR_CERT_AUTHORITY_INVALID` before navigation completed, including on `https://example.com/`. The system HTTP client verified the Cloud proxy's certificate chain and retrieved public homepage markup for Toyota of Naperville and Planet Subaru. This points to a difference in trust configuration between the system HTTP client and Chromium in that environment.
+
+To diagnose the same error elsewhere, first run `node inquiry.mjs https://example.com/ --inspect`. A `blocked` result at the inventory stage means HTTPS worked and the generic site lacks vehicle inventory. A certificate error at the homepage stage calls for a browser environment with a working certificate chain. Then rerun inspection against a dealership homepage.
+
+On a separate machine, HTTPS succeeded for both Toyota of Naperville and Planet Subaru. Planet Subaru returned HTTP 403 at homepage navigation. For Toyota of Naperville, the CLI found `/new-vehicles/` on the dealership homepage. The request redirected to `https://smartpath.toyotaofnaperville.com/inventory`, which returned HTTP 403 before the CLI reached a vehicle page. The CLI reports both URLs and the HTTP status for denial responses, with query strings omitted. The 403 leaves the reason for the refusal open.
+
+The dealer's primary New Vehicles link points directly to its SmartPath subdomain. The initial hostname filter excluded that link. Inventory discovery now considers links on the dealership's own subdomains and prioritizes explicit new-vehicle links in the main navigation. A regression test verifies direct link selection and reporting of a 403 as blocked after a redirect. The live rerun selected SmartPath directly and received HTTP 403 from SmartPath at the inventory stage. No vehicle page or form was reached.
+
+A read-only HTTP check of Galpin Ford retrieved its homepage and new inventory markup. Those pages exposed an inventory directory at `/inventory/new-vehicles/` and detail links of the form `/vehicle/<VIN>/...`. The CLI recognizes both patterns. This check did not run the browser workflow or submit a lead.
