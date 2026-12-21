@@ -1,4 +1,5 @@
 import { chromium } from 'playwright';
+import { mkdir } from 'node:fs/promises';
 
 const inventoryWords = /\b(?:shop|browse|view|search|see|all|our)?\s*new\s+(?:vehicle|car|truck|inventory|model|[a-z]+ inventory)/i;
 const badInventoryWords = /\b(used|pre[- ]?owned|certified|offer|special|research|lease|order|comparison|arrival)\b/i;
@@ -393,9 +394,21 @@ async function run(browser, home, live, identity, result) {
         const previousUrl = page.url();
         await control.click({ timeout: 3000 });
         await pollUntil(() => page.url() !== previousUrl, 5000);
-        openedDetails = true;
-        if (page.url() !== previousUrl) result.vehicle = safeUrl(page.url());
-        else result.vehicleView = 'same-page';
+        if (page.url() !== previousUrl) {
+          openedDetails = true;
+          result.vehicle = safeUrl(page.url());
+        } else {
+          const expanded = await page.locator('a, button, [role="button"]').evaluateAll(elements =>
+            elements.some(element => {
+              const label = [element.innerText, element.getAttribute('aria-label'), element.title]
+                .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+              return element.getClientRects().length
+                && getComputedStyle(element).visibility !== 'hidden'
+                && /view less .*vehicle details/i.test(label);
+            }));
+          if (expanded) result.expandedListing = true;
+          else openedDetails = true;
+        }
       }
     }
     if (!vehicle && !openedDetails) {
@@ -443,6 +456,13 @@ async function run(browser, home, live, identity, result) {
   } catch (error) {
     if (error instanceof Blocked) Object.assign(result, error.details, { status: 'blocked' });
     result.reason = String(error.message).split('\n')[0].replace(/https?:\/\/\S+/g, value => safeUrl(value) || '[URL]');
+    if (!live && process.env.INSPECT_SCREENSHOT) {
+      await mkdir('artifacts', { recursive: true });
+      result.screenshot = 'artifacts/inspection.png';
+      await page.screenshot({ path: result.screenshot, fullPage: false }).catch(() => {
+        delete result.screenshot;
+      });
+    }
   } finally {
     await context.close();
   }
