@@ -64,4 +64,6 @@ The first live rerun still found no vehicle and reported no model selection. The
 
 The next live rerun selected a model and showed vehicle cards with View all vehicle details controls that have no link URL. The CLI now clicks the first visible details control and continues to inquiry discovery. A local fixture verifies this extra click. The live result after opening details remains unverified.
 
+The latest read-only run clicked a vehicle details control and reached inquiry discovery, but found no supported inquiry form. It reported the `/inventory/search` route, which may still be a listing view. The CLI now marks a details view opened on the same URL as `same-page` and reports visible headings, relevant actions, and field labels when inquiry discovery stalls. The full details and form state remain to be verified.
+
 For a read-only comparison on the same Mac and network, run `npm run diagnose -- '<full SmartPath URL>' chrome headed` and then `npm run diagnose -- '<full SmartPath URL>' webkit headed`. The diagnostic opens the URL once per invocation and reports its first document response. It uses stock browser settings and does not interact with the page. Compare the output with Safari's main-document response. A browser or launch error is reported separately from an HTTP response.

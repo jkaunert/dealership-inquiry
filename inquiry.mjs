@@ -103,11 +103,22 @@ async function pageClues(page) {
           .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim().slice(0, 100),
         url: element.href ? new URL(element.href).origin + new URL(element.href).pathname : '',
       }))
-      .filter(action => /new|model|inventory|shop|browse|view|vehicle|available|explore/i.test(action.label))
+      .filter(action => /new|model|inventory|shop|browse|view|vehicle|available|explore|contact|request|price|info|quote|start|inquire/i.test(action.label)
+        && !/^save\b/i.test(action.label))
+      .slice(0, 30));
+  const visibleFields = await page.locator('input, textarea, select').evaluateAll(elements =>
+    elements
+      .filter(element => element.getClientRects().length && getComputedStyle(element).visibility !== 'hidden')
+      .map(element => ({
+        type: element.type || element.tagName.toLowerCase(),
+        hint: [element.getAttribute('aria-label'), element.placeholder, element.name]
+          .filter(Boolean).join(' ').slice(0, 100),
+      }))
       .slice(0, 20));
   return {
     headings: headings.map(heading => heading.replace(/\s+/g, ' ').trim().slice(0, 100)).slice(0, 8),
     actions,
+    visibleFields,
   };
 }
 
@@ -350,6 +361,7 @@ async function run(browser, home, live, identity, result) {
     result.stage = 'vehicle';
     const findVehicle = async () => bestLink(await getLinks(page), page.url(), vehicleScore);
     let vehicle = await pollUntil(findVehicle, 9500);
+    let openedDetails = false;
     if (!vehicle) {
       const controls = page.locator('a, button, [role="button"]');
       const availability = await controls.evaluateAll(elements => elements.findIndex(element => {
@@ -381,10 +393,12 @@ async function run(browser, home, live, identity, result) {
         const previousUrl = page.url();
         await control.click({ timeout: 3000 });
         await pollUntil(() => page.url() !== previousUrl, 5000);
-        result.vehicle = safeUrl(page.url());
+        openedDetails = true;
+        if (page.url() !== previousUrl) result.vehicle = safeUrl(page.url());
+        else result.vehicleView = 'same-page';
       }
     }
-    if (!vehicle && !result.vehicle) {
+    if (!vehicle && !openedDetails) {
       Object.assign(result, await pageClues(page));
       throw new Blocked(await blockedBy(page) || 'Could not find a vehicle details link');
     }
@@ -397,7 +411,10 @@ async function run(browser, home, live, identity, result) {
 
     result.stage = 'inquiry';
     const form = await findForm(page) ?? await openInquiry(page);
-    if (!form) throw new Blocked(await blockedBy(page) || 'Could not find a supported inquiry form');
+    if (!form) {
+      Object.assign(result, await pageClues(page));
+      throw new Blocked(await blockedBy(page) || 'Could not find a supported inquiry form');
+    }
     result.form = form.frame === page.mainFrame() ? 'page' : 'iframe';
     result.fields = [...form.fields.keys()];
     if (!live) {
