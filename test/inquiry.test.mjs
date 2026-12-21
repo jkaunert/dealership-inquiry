@@ -21,7 +21,12 @@ test('navigates, submits through an embedded form and reports only explicit rece
         }
         return html(response, '<a href="/used/">Used Vehicles</a><a href="/inventory/new-vehicles/">Shop New Vehicles</a><footer>Exampletown IL 60007</footer>');
       case '/inventory/new-vehicles/':
+        if (mode === 'model') {
+          return html(response, '<h1>Available New Models</h1><button onclick="location.href=\'/models/cruiser/\'">27 Vehicles available</button>');
+        }
         return html(response, '<a href="/inventory/new-vehicles/model-cruiser/">Browse Cruisers</a><article><a href="/vehicle/1FA6P8TH0T5133909/"><img alt="View vehicle" src="/car.png"></a></article>');
+      case '/models/cruiser/':
+        return html(response, '<article><a href="/vehicle/1FA6P8TH0T5133909/">2027 Example Motors Cruiser</a></article>');
       case '/inventory?type=new':
         return response.writeHead(302, { Location: '/forbidden/?private=test' }).end();
       case '/forbidden/?private=test':
@@ -95,6 +100,14 @@ test('navigates, submits through an embedded form and reports only explicit rece
     const blocked = await run();
     assert.equal(blocked.code, 3);
     assert.equal(blocked.result.status, 'blocked');
+    assert.equal(submissions.length, 3);
+
+    mode = 'model';
+    const model = await run('--inspect');
+    assert.equal(model.code, 0);
+    assert.equal(model.result.status, 'inspection-only');
+    assert.equal(model.result.modelSelection, '27 Vehicles available');
+    assert.equal(model.result.vehicle, homepage + '/vehicle/1FA6P8TH0T5133909/');
     assert.equal(submissions.length, 3);
 
     mode = 'denied';

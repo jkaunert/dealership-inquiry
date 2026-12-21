@@ -348,7 +348,20 @@ async function run(browser, home, live, identity, result) {
     zip ||= await readZip(page);
 
     result.stage = 'vehicle';
-    const vehicle = await pollUntil(async () => bestLink(await getLinks(page), page.url(), vehicleScore), 9500);
+    const findVehicle = async () => bestLink(await getLinks(page), page.url(), vehicleScore);
+    let vehicle = await pollUntil(findVehicle, 9500);
+    if (!vehicle) {
+      const modelButtons = await page.getByRole('button', {
+        name: /^\d+\s+vehicles?\s+available$/i,
+      }).all();
+      for (const button of modelButtons) {
+        if (!await button.isVisible()) continue;
+        result.modelSelection = await controlLabel(button);
+        await button.click({ timeout: 3000 });
+        vehicle = await pollUntil(findVehicle, 9500);
+        break;
+      }
+    }
     if (!vehicle) {
       Object.assign(result, await pageClues(page));
       throw new Blocked(await blockedBy(page) || 'Could not find a vehicle details link');

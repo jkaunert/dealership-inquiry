@@ -58,4 +58,6 @@ On the same Mac where Safari loaded the exact SmartPath inventory URL, stock Pla
 
 A subsequent headed Chrome inspection reached the SmartPath inventory page and stopped at vehicle discovery. When the CLI cannot find a vehicle link, it now reports visible headings and a short list of relevant controls, with query strings omitted from URLs. That output identifies the next navigation step for sites that begin with a model selection page.
 
+The SmartPath inspection showed an Available New Models page with buttons labeled by the number of vehicles available. The CLI now clicks the first visible availability button and searches the resulting listings for a vehicle detail link. The local fixture verifies this extra navigation step. The live result after clicking has yet to be checked.
+
 For a read-only comparison on the same Mac and network, run `npm run diagnose -- '<full SmartPath URL>' chrome headed` and then `npm run diagnose -- '<full SmartPath URL>' webkit headed`. The diagnostic opens the URL once per invocation and reports its first document response. It uses stock browser settings and does not interact with the page. Compare the output with Safari's main-document response. A browser or launch error is reported separately from an HTTP response.
