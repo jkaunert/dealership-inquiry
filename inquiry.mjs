@@ -397,6 +397,7 @@ if (args.includes('--help')) {
     const result = { status: 'blocked', stage: 'homepage', homepage: safeUrl(home.href) };
     browser = await chromium.launch({
       headless: process.env.SHOW_BROWSER !== '1',
+      ...(process.env.BROWSER_CHANNEL && { channel: process.env.BROWSER_CHANNEL }),
       executablePath: process.env.CHROMIUM_EXECUTABLE || undefined,
       timeout: 12_000,
     });
