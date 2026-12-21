@@ -93,6 +93,24 @@ async function getLinks(page) {
   })).filter(link => /^https?:\/\//.test(link.url)));
 }
 
+async function pageClues(page) {
+  const headings = await page.locator('h1, h2').allTextContents();
+  const actions = await page.locator('a, button, [role="button"]').evaluateAll(elements =>
+    elements
+      .filter(element => element.getClientRects().length && getComputedStyle(element).visibility !== 'hidden')
+      .map(element => ({
+        label: [element.innerText, element.getAttribute('aria-label'), element.title]
+          .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim().slice(0, 100),
+        url: element.href ? new URL(element.href).origin + new URL(element.href).pathname : '',
+      }))
+      .filter(action => /new|model|inventory|shop|browse|view|vehicle|available|explore/i.test(action.label))
+      .slice(0, 20));
+  return {
+    headings: headings.map(heading => heading.replace(/\s+/g, ' ').trim().slice(0, 100)).slice(0, 8),
+    actions,
+  };
+}
+
 function relatedLink(base, candidate, allowSubdomain) {
   const normalized = hostname => hostname.replace(/^(?:www|m|inventory)\./, '');
   const current = new URL(base);
@@ -331,7 +349,10 @@ async function run(browser, home, live, identity, result) {
 
     result.stage = 'vehicle';
     const vehicle = await pollUntil(async () => bestLink(await getLinks(page), page.url(), vehicleScore), 9500);
-    if (!vehicle) throw new Blocked(await blockedBy(page) || 'Could not find a vehicle details link');
+    if (!vehicle) {
+      Object.assign(result, await pageClues(page));
+      throw new Blocked(await blockedBy(page) || 'Could not find a vehicle details link');
+    }
     await go(page, vehicle.url);
     result.vehicle = safeUrl(page.url());
     await dismissOptionalOverlay(page);

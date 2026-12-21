@@ -56,4 +56,6 @@ I also ran a read-only comparison with Playwright's stock WebKit engine in Cloud
 
 On the same Mac where Safari loaded the exact SmartPath inventory URL, stock Playwright Chrome and WebKit in headed mode each received HTTP 200 for the first document request. Both stayed on the same URL and recorded CloudFront in the response path. This shows the HTTP 403 does not apply to every Playwright browser launch. The full dealership flow remains to be inspected in that configuration.
 
+A subsequent headed Chrome inspection reached the SmartPath inventory page and stopped at vehicle discovery. When the CLI cannot find a vehicle link, it now reports visible headings and a short list of relevant controls, with query strings omitted from URLs. That output identifies the next navigation step for sites that begin with a model selection page.
+
 For a read-only comparison on the same Mac and network, run `npm run diagnose -- '<full SmartPath URL>' chrome headed` and then `npm run diagnose -- '<full SmartPath URL>' webkit headed`. The diagnostic opens the URL once per invocation and reports its first document response. It uses stock browser settings and does not interact with the page. Compare the output with Safari's main-document response. A browser or launch error is reported separately from an HTTP response.
