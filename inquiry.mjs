@@ -15,7 +15,8 @@ const excludedControl = /phone|call|text|chat|trade|newsletter|appointment|finan
 const submitWords = /submit|send(?: message| inquiry| request)?|request (?:info(?:rmation)?|quote|price)|check availability|contact (?:us|dealer)|get (?:my |your |a )?(?:price|quote)|confirm availability|inquire/i;
 const receiptWords = /(?:thank you|thanks) for (?:contacting|your (?:interest|inquiry|request|message|submission)|reaching out|submitting)|we(?:['’]ve| have) received your (?:inquiry|request|message|submission|information)|your (?:inquiry|request|message|submission|information) (?:has been |was |is )?(?:received|sent|(?:successfully )?submitted)|(?:message|inquiry|request) sent successfully|successfully (?:sent|submitted) your (?:inquiry|request|message)|submission successful/i;
 const confirmationFollowup = /(?:we(?:'ll| will)|(?:someone|a member|our team|a representative)[^.!?]{0,35} will) (?:be in touch|contact you|reach out|get back to you|respond)/i;
-const blockWords = /verify (?:that )?you (?:are|['’]re) (?:a )?human|(?:verifying|checking) your browser|access (?:denied|to this page has been denied)|request (?:was )?blocked|just a moment|attention required|security check|too many requests|unusual traffic/i;
+const verificationWords = /verify (?:that )?you (?:are|['’]re) (?:a )?human|(?:verifying|checking) your browser/i;
+const blockWords = /access (?:denied|to this page has been denied)|request (?:was )?blocked|just a moment|attention required|security check|too many requests|unusual traffic/i;
 
 class Blocked extends Error {
   constructor(message, details = {}) {
@@ -40,13 +41,12 @@ async function bodyText(frame, timeout = 700) {
 async function blockedBy(page, frame = page.mainFrame()) {
   const title = await frame.title().catch(() => '');
   const body = await bodyText(frame);
-  if (blockWords.test(title) || blockWords.test(body.slice(0, 1200))) {
-    return 'The site displayed an access or verification screen';
-  }
+  const message = title + '\n' + body.slice(0, 1200);
+  if (verificationWords.test(message)) return 'The site displayed a verification challenge';
   for (const iframe of await frame.locator('iframe[title*="challenge" i], iframe[src*="/bframe"], iframe[title*="captcha" i]:not([title="reCAPTCHA"])').all()) {
     if (await iframe.isVisible().catch(() => false)) return 'The site displayed a verification challenge';
   }
-  return '';
+  return blockWords.test(message) ? 'The site displayed an access restriction' : '';
 }
 
 async function inquiryBlock(page, form) {
@@ -58,10 +58,15 @@ async function inquiryBlock(page, form) {
 async function go(page, url) {
   const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 18_000 });
   if (response && [401, 403, 407, 429, 451, 503].includes(response.status())) {
+    const challengeHeader = response.headers()['cf-mitigated'] === 'challenge';
+    const blockEvidence = challengeHeader
+      ? 'The response identified a verification challenge'
+      : await blockedBy(page);
     throw new Blocked('Navigation returned HTTP ' + response.status(), {
       requestedUrl: safeUrl(url),
       responseUrl: safeUrl(response.url()),
       httpStatus: response.status(),
+      ...(blockEvidence && { blockEvidence }),
     });
   }
   const reason = await blockedBy(page);

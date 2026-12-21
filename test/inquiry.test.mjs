@@ -12,6 +12,9 @@ test('navigates, submits through an embedded form and reports only explicit rece
   const server = createServer(async (request, response) => {
     switch (request.url) {
       case '/':
+        if (mode === 'challenge') {
+          return response.writeHead(403, { 'Content-Type': 'text/html' }).end('<p>Verify you are human</p>');
+        }
         if (mode === 'denied') {
           const inventory = 'http://smartpath.localhost:' + server.address().port + '/inventory?type=new';
           return html(response, '<nav><a href="' + inventory + '">New Vehicles</a></nav><a href="/new-vehicles/">Shop New Vehicles 476 New Cars</a>');
@@ -103,6 +106,13 @@ test('navigates, submits through an embedded form and reports only explicit rece
     const inventoryOrigin = 'http://smartpath.localhost:' + server.address().port;
     assert.equal(denied.result.requestedUrl, inventoryOrigin + '/inventory');
     assert.equal(denied.result.responseUrl, inventoryOrigin + '/forbidden/');
+    assert.equal(denied.result.blockEvidence, undefined);
+
+    mode = 'challenge';
+    const challenge = await run('--inspect');
+    assert.equal(challenge.code, 3);
+    assert.equal(challenge.result.httpStatus, 403);
+    assert.match(challenge.result.blockEvidence, /verification challenge/i);
     assert.equal(submissions.length, 3);
   } finally {
     await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
