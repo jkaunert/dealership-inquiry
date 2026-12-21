@@ -351,15 +351,19 @@ async function run(browser, home, live, identity, result) {
     const findVehicle = async () => bestLink(await getLinks(page), page.url(), vehicleScore);
     let vehicle = await pollUntil(findVehicle, 9500);
     if (!vehicle) {
-      const modelButtons = await page.getByRole('button', {
-        name: /^\d+\s+vehicles?\s+available$/i,
-      }).all();
-      for (const button of modelButtons) {
-        if (!await button.isVisible()) continue;
-        result.modelSelection = await controlLabel(button);
-        await button.click({ timeout: 3000 });
+      const controls = page.locator('a, button, [role="button"]');
+      const availability = await controls.evaluateAll(elements => elements.findIndex(element => {
+        const label = [element.innerText, element.getAttribute('aria-label'), element.title]
+          .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+        return element.getClientRects().length
+          && getComputedStyle(element).visibility !== 'hidden'
+          && /^\d+\s+vehicles?\s+available$/i.test(label);
+      }));
+      if (availability >= 0) {
+        const control = controls.nth(availability);
+        result.modelSelection = await controlLabel(control);
+        await control.click({ timeout: 3000 });
         vehicle = await pollUntil(findVehicle, 9500);
-        break;
       }
     }
     if (!vehicle) {

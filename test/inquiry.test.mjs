@@ -22,7 +22,7 @@ test('navigates, submits through an embedded form and reports only explicit rece
         return html(response, '<a href="/used/">Used Vehicles</a><a href="/inventory/new-vehicles/">Shop New Vehicles</a><footer>Exampletown IL 60007</footer>');
       case '/inventory/new-vehicles/':
         if (mode === 'model') {
-          return html(response, '<h1>Available New Models</h1><button onclick="location.href=\'/models/cruiser/\'">27 Vehicles available</button>');
+          return html(response, '<h1>Available New Models</h1><a tabindex="0" onclick="location.href=\'/models/cruiser/\'">27 Vehicles available</a>');
         }
         return html(response, '<a href="/inventory/new-vehicles/model-cruiser/">Browse Cruisers</a><article><a href="/vehicle/1FA6P8TH0T5133909/"><img alt="View vehicle" src="/car.png"></a></article>');
       case '/models/cruiser/':
