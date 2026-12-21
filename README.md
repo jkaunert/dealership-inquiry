@@ -62,4 +62,6 @@ The SmartPath inspection showed an Available New Models page with buttons labele
 
 The first live rerun still found no vehicle and reported no model selection. The availability control appears in the page's visible action list but did not match Playwright's button role. The CLI now selects the control from that same visible element set. A fixture with an anchor that has a click handler verifies the change. A new live rerun is pending.
 
+The next live rerun selected a model and showed vehicle cards with View all vehicle details controls that have no link URL. The CLI now clicks the first visible details control and continues to inquiry discovery. A local fixture verifies this extra click. The live result after opening details remains unverified.
+
 For a read-only comparison on the same Mac and network, run `npm run diagnose -- '<full SmartPath URL>' chrome headed` and then `npm run diagnose -- '<full SmartPath URL>' webkit headed`. The diagnostic opens the URL once per invocation and reports its first document response. It uses stock browser settings and does not interact with the page. Compare the output with Safari's main-document response. A browser or launch error is reported separately from an HTTP response.

@@ -26,7 +26,7 @@ test('navigates, submits through an embedded form and reports only explicit rece
         }
         return html(response, '<a href="/inventory/new-vehicles/model-cruiser/">Browse Cruisers</a><article><a href="/vehicle/1FA6P8TH0T5133909/"><img alt="View vehicle" src="/car.png"></a></article>');
       case '/models/cruiser/':
-        return html(response, '<article><a href="/vehicle/1FA6P8TH0T5133909/">2027 Example Motors Cruiser</a></article>');
+        return html(response, '<article><button onclick="location.href=\'/vehicle/1FA6P8TH0T5133909/\'">View all 2027 Example Motors Cruiser vehicle details</button></article>');
       case '/inventory?type=new':
         return response.writeHead(302, { Location: '/forbidden/?private=test' }).end();
       case '/forbidden/?private=test':
@@ -107,6 +107,7 @@ test('navigates, submits through an embedded form and reports only explicit rece
     assert.equal(model.code, 0);
     assert.equal(model.result.status, 'inspection-only');
     assert.equal(model.result.modelSelection, '27 Vehicles available');
+    assert.match(model.result.vehicleAction, /view all .*vehicle details/i);
     assert.equal(model.result.vehicle, homepage + '/vehicle/1FA6P8TH0T5133909/');
     assert.equal(submissions.length, 3);
 

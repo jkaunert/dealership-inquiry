@@ -367,11 +367,31 @@ async function run(browser, home, live, identity, result) {
       }
     }
     if (!vehicle) {
+      const controls = page.locator('a, button, [role="button"]');
+      const details = await controls.evaluateAll(elements => elements.findIndex(element => {
+        const label = [element.innerText, element.getAttribute('aria-label'), element.title]
+          .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+        return element.getClientRects().length
+          && getComputedStyle(element).visibility !== 'hidden'
+          && /view all .*vehicle details/i.test(label);
+      }));
+      if (details >= 0) {
+        const control = controls.nth(details);
+        result.vehicleAction = await controlLabel(control);
+        const previousUrl = page.url();
+        await control.click({ timeout: 3000 });
+        await pollUntil(() => page.url() !== previousUrl, 5000);
+        result.vehicle = safeUrl(page.url());
+      }
+    }
+    if (!vehicle && !result.vehicle) {
       Object.assign(result, await pageClues(page));
       throw new Blocked(await blockedBy(page) || 'Could not find a vehicle details link');
     }
-    await go(page, vehicle.url);
-    result.vehicle = safeUrl(page.url());
+    if (vehicle) {
+      await go(page, vehicle.url);
+      result.vehicle = safeUrl(page.url());
+    }
     await dismissOptionalOverlay(page);
     zip ||= await readZip(page);
 
